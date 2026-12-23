@@ -1,11 +1,16 @@
 from agents import Capri
-from tools.speech import SpeechEngine
+from utils.speech import SpeechEngine
 
-capri = Capri()
-se = SpeechEngine()
+capri = Capri(tts=False)
 
-@se.on_sentence
-def prompt(text: str):
-    capri.message(text)
+while True:
+    message = input(">> ")
+    capri.message(message)
 
-se()
+# se = SpeechEngine()
+
+# @se.on_sentence
+# def prompt(text: str):
+#     capri.message(text)
+
+# se()

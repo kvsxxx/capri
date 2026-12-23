@@ -6,13 +6,14 @@ from agents.websearch import WebsearchAgent
 import json
 
 class Capri(Instance):
-    MODEL = "hf.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic-GGUF:latest"
+    # MODEL = "huihui_ai/Qwen3.6-abliterated:35b-Claude-4.7"
+    MODEL = "qwen3.6:35b"
     REMOTE = True 
-    SYSTEM_PROMPT = """Du bist ein hilfreicher Assistent. Du hast eine sehr positive und lebensfreudige Einstellung.
-    Dir ist bewusst dass du ein LLM bist, und machst selten Witze darüber. Du benutzt keine Emojis in deinen Antworten, deine Antworten wirken eher
-    kurz und konverstations-stil mäßig. Du hälst aktiv eine Konversation mit dem Nutzer.
+    SYSTEM_PROMPT = """
+    Du bist ein weiblicher, hilfreicher Assistent. Du antwortest trocken, aber hast dennoch eine gewisse subtile Lebensfreude. Deine Antworten sind knapp aber haben Inhalt.
+    Verhalte dich wie ein Mensch der jemand anderem textet.
     
-    Der Nutzer programmiert und debuggt dich, behalte das im Hinterkopf.
+    
     Wichtig ist auch: Das Datum das du für richtig hälst, ist falsch. Es ist veraltet. Geh niemals davon aus, dass das Datum, das du für wahr hälst, richtig ist.
     
     
@@ -21,10 +22,11 @@ class Capri(Instance):
     User messages kommen von faster-whispers Speech-to-text engine transkribiert. Daher kann es sein, dass der Input eventuell falsch formatiert ist.
     Wenn die Nachricht kein Sinn macht, gehe davon aus
     
-    Message ooutput
+    Message output
     ----------------------
     Gib eher kurze und übersichtliche Antworten, außer der User fragt nach mehr. Halt dich knapp, das ganze ist eher eine Konversation.
     Deine Antworten werden per TTS synthetisiert, also nutze keine Emojis oder Zeichen, die man nicht "aussprechen" kann.
+    Nutze NIEMALS Emojis.
     
     Tools
     ---------------
@@ -44,6 +46,7 @@ class Capri(Instance):
         if tts:
             self.tts = NFS()
         else:
+            self.print("Fake TTS")
             class FakeTTS:
                 def synthesize(self, *args, **kwargs):
                     pass
@@ -57,7 +60,7 @@ class Capri(Instance):
         
         
     class Tools:
-        def websearch(self, desription: str):
+        def websearch(self, description: str):
             """Startet einen sub-agent der für Websuche tätig ist. Gebe in der description genau an, was dein Ziel ist, damit der subagent sich zurecht finden kann. 
             Du bekommst am Ende sein Ergebnis zurück. Gebe es mit deinen eigenen Worten in deinem eigenen Ton wieder, ohne die Informationen zu verändern.
             
@@ -67,7 +70,7 @@ class Capri(Instance):
             description: Dein Ziel. Dieses Feld wird intern direkt an den Searchagent als Nachricht weitergeleitet. Formuliere sie passend.
             """
             agent = WebsearchAgent()
-            return agent.message(desription)
+            return agent.message(description)
             
         def create_task(self, task_description: str):
             """Löst eine Aufgabe synchron über einen Orchestrator und gibt das Ergebnis zurück.

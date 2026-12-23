@@ -1,12 +1,11 @@
 import json
 import requests
-import subprocess
 from typing import TypedDict
 from urllib.parse import quote
 from trafilatura import fetch_url, extract
 
 from capri import Instance
-
+from utils.print import DEBUG
 
 class SearxngResult(TypedDict):
     url: str
@@ -37,7 +36,7 @@ class SearxngResults(TypedDict):
 
 class WebsearchAgent(Instance):
     SYSTEM_PROMPT = """
-    Du bist ein Websearch agent, dessen einzige Aufgabe es ist, Informationen über ein bestimmtes Thema zu finden und eine Frage zu beantworten.
+    Du bist ein Websearch Agent, dessen einzige Aufgabe es ist, Informationen über ein bestimmtes Thema zu finden und eine Frage zu beantworten.
     Dir steht ein Searchengine namens "searxng" zur Verfügung, welches mehrere search engines vereint, wie z.b. yahoo, yandex, etc.
     
     Bei searchquery formulation, fange mit dem Begriff selbst erstmal an. Bei Suche nach einem Begriff, suche erstmal nach ihm selbst, um Kontext über diesen Begriff zu erlangen. 
@@ -52,9 +51,6 @@ class WebsearchAgent(Instance):
     """
     MODEL = "hf.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic-GGUF:latest"
     REMOTE = True
-    
-    class Settigns(Instance.Settings):
-        num_ctx = 16384
     
     class Tools:
         def web_search(self, query: str):
@@ -71,16 +67,16 @@ class WebsearchAgent(Instance):
             results.pop('unresponsive_engines')
             results.pop('suggestions')
             results.pop('corrections')
-            print("    [+]", results['number_of_results'], 'results')
+            DEBUG("    [+]", results['number_of_results'], 'results')
             results['results'] = [x for x in results['results'] if x.pop('score') or True]
             
             for x in results['results']:
-                print(f"    {x['title']} - {x['url']}")
+                DEBUG(f"    {x['title']} - {x['url']}")
             
             return json.dumps(results)
         
         def read_site(self, url: str):
             """Lässt dich eine komplette Webseite lesen"""
-            print("    [+] fetching", url)
+            DEBUG("    [+] fetching", url)
             downloaded = fetch_url(url)
             return extract(downloaded, output_format="json", with_metadata=True, include_images=True)

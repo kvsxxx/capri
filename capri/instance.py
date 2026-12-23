@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Sequence, TypedDict, Literal, Protocol
 from abc import ABC, abstractmethod
 
 from .tools import Toolset, Text, Image, find_tools
+from utils.print import DEBUG, ERROR
 
 if TYPE_CHECKING:
     from .tools import Tool
@@ -43,6 +44,7 @@ class Instance(ABC):
         keep_alive = None
         max_toolcalls: int = 100
         temperature: float | None = None
+        num_ctx: int = 16384
     
     
     def __init__(self, model: str = None, host: str = None):
@@ -50,9 +52,10 @@ class Instance(ABC):
         if self.model is None:
             raise ValueError('Model must be specified')
         
+        self.tokens_used = 0
         
         if self.REMOTE:
-            host = "192.168.178.68:11434"
+            host = "192.168.178.96:11434"
         if self.HOST:
             host = self.HOST
         
@@ -77,7 +80,8 @@ class Instance(ABC):
             # jetzt müsssen wir aber für alle die Signatur verändenr und das `self` rausholen
             for tool in tools:
                 sig = signature(tool)
-                tool.__signature__ = sig.replace(parameters=list(sig.parameters.values())[1:])
+                DEBUG("=== Patching signature of tool ===", tool)
+                tool.__signature__ = sig.replace(parameters=[v for v in sig.parameters.values() if v.name != 'self'])
             
             return tools
         
@@ -99,18 +103,24 @@ class Instance(ABC):
                 
                 # Kein Tool gefunden
                 if not fn:
+                    ERROR(f"     [-] {fn_name} nicht gefunden")
+                    self.i.add_message('tool', content="Error: Tool nicht gefunden!")
                     continue
                 
-                print("    [.] calling", fn_name, tool.function.arguments)
+                DEBUG("    [.] calling", fn_name, tool.function.arguments)
                 try:
                     
                     try:
-                        results = fn(self.i, **tool.function.arguments)
+                          results = fn(self.i, **tool.function.arguments)
                     except TypeError:
                         results = fn(self.i, *tool.function.arguments.values())
                 except Exception as e:
-                    results = f"Error calling tool {tool.function.name}: `{format_exc()}`"
-                
+                    DEBUG("\n====================")
+                    for message in self.i.messages[-10:]:
+                        DEBUG(message)
+                    DEBUG("=========\n")
+                    results = f"=========\nError calling tool {tool.function.name}: `{format_exc()}`\nArguments: {tool.function.arguments}\n============"
+                    
                 # Erklärt sich gleich
                 if not isinstance(results, (list, tuple)):
                     results = [results]
@@ -125,7 +135,7 @@ class Instance(ABC):
                     else:
                         text = str(res)
                 
-                print("toolcall", fn_name, text)
+                DEBUG("toolcall", fn_name, text)
                 self.i.add_message("tool", content=text, images=images or None, tool_name=fn_name)
     
         
@@ -136,10 +146,10 @@ class Instance(ABC):
         
     def add_message(self, role: MessageRole, content: str = None, *, images: list[str] = None, tool_calls: list = None, tool_name: str = None):
         """Fügt eine Nachricht zur Liste der Nachrichten hinzu."""
-        if content is None and images is None and tool_calls is None:
+        if not content and not images and not tool_calls:
             raise ValueError("Either content, images or tool_calls must be provided.")
         
-        self._hooks.on_message(role, content, images)
+        self._on_message(role, content, images)
         
         data = {'role': role}
         if content is not None:
@@ -151,6 +161,9 @@ class Instance(ABC):
         if tool_name is not None:
             data['tool_name'] = tool_name
         self.messages.append(data)
+        
+        # Gucken nach Kontext limit
+        
         
     def message(self, content: str = None, *, images: list[str] = None) -> str:
         self.add_message(role='user', content=content, images=images)
@@ -187,14 +200,24 @@ class Instance(ABC):
                         collected_content.append(message.content)
                     if message.tool_calls:
                         tool_calls.extend(message.tool_calls)
-                        
-                    self._hooks.on_chunk(message)
+                    if chunk.done:
+                        self.tokens_used = chunk.prompt_eval_count
+                    
+                    self._on_chunk(chunk)
             except ResponseError as e:
                 if e.status_code == 404:
                     print("available models", [o.model for o in self._client.list().models])
+                if e.status_code == 500:
+                    # Debug print
+                    print("#############################################")
+                    for _message in self.messages:
+                        print(_message)
+                    print('#############################################')
                 raise
             # ===========================================================================================
             response = ''.join(collected_content) or None
+            self.print()
+            
             self.add_message(role='assistant', content=response, tool_calls=tool_calls)
             
             if tool_calls:
@@ -204,14 +227,34 @@ class Instance(ABC):
         
         return response
     
-    def print(self, content: str, *args, think: bool = False, **kwargs):
+    def _on_chunk(self, chunk):
+        """Internal hook"""
+        self._hooks.on_chunk(chunk.message)
+    def _on_message(self, role: MessageRole, content: str = None, images: list[str] = None):
+        """Internal hook"""
+        if role == "user":
+            DEBUG("Tokens used:", self.tokens_used, "/", getattr(self.Settings, 'num_ctx', "idk"))
+        self._hooks.on_message(role, content, images)
+    
+    def print(self, content: str = "", *args, think: bool = False, **kwargs):
         print(content, *args, **kwargs)
         
 
 
 class _Hooks:
     on_message: _OnMessage = None
+    """Chunk für jede fertige Nachricht die hinzugefügt wird.
+    
+    Ist bei `.add_message` drinnen.
+    """
     on_chunk: _OnChunk = None
+    """Wird aufgerufen für jeden Ollama Chunk:
+    
+    ```
+    for chunk in ollama.Client().chat():
+        on_chunk(chunk)
+    ```
+    """
     
     _callbacks = ('on_message', 'on_chunk')
     

@@ -150,7 +150,9 @@ class SmoothStreamPlayer:
 class TTS(ABC):
     def __init__(self, model: str, language: str = "German"):
         print("Lade FasterQwen3TTS auf die Grafikkarte...")
+        print("from pretrained")
         self.model = FasterQwen3TTS.from_pretrained(model)
+        print("pretrained loaded")
         self.language = language
         
         self.prepared = False
@@ -165,7 +167,9 @@ class TTS(ABC):
         self._text_queue = None
         self._worker = None
         
+        print("warming up")
         self.warmup()
+        print("warmed up")
 
     def warmup(self):
         # print("Führe CUDA-Graph Warmup aus...")
@@ -382,9 +386,5 @@ class VoiceCloning(TTS):
         )
     
 class NFS(VoiceCloning):
-    ref_audio_path = "C:\\Users\\usr\\Desktop\\Projects\\python\\Echo\\vc\\nfs\\refaudio.wav"
+    ref_audio_path = "C:\\Users\\usr\\Desktop\\Projects\\python\\capri\\capri\\tts\\nfs\\refaudio.wav"
     ref_text="Willkommen in der Stadt Fairhaven. Heimat der intensivsten Straßenrennen des Planeten. Sie sind die Most Wanted. Besiege sie und werde Nummer 1."
-
-class Shirin(VoiceCloning):
-    ref_audio_path = "C:\\Users\\usr\\Desktop\\Projects\\python\\Echo\\vc\\shirin\\sample.wav"
-    ref_text="Hey Leute, was geht ab, mein Name ist Shirin David, und ich heiß euch ganz herzlich Willkommen zu der zweiten Folge vom dirty-talk Podcast. Ich möchte heute natürlich nicht alleine bleiben auf dieser großen Couch, und deswegen, komme ich schon gleich zu meiner allerersten Gästin."

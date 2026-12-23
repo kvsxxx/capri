@@ -4,8 +4,8 @@ import json
 import sys
 from contextlib import redirect_stdout
 
+from utils.print import DEBUG, ERROR
 from capri.swarm import SwarmAgent
-
 
 def main() -> int:
     request = json.loads(sys.stdin.readline())
@@ -21,10 +21,10 @@ def main() -> int:
         with redirect_stdout(sys.stderr):
             result = agent.message(request["task"])
     except Exception as exc:
-        print(json.dumps({"error": f"{type(exc).__name__}: {exc}"}), flush=True)
+        ERROR("AGENT ERROR:", agent.task_id, json.dumps({"error": f"{type(exc).__name__}: {exc}"}), flush=True)
         return 1
 
-    print(
+    DEBUG(
         json.dumps({"result": result, "messages": agent.messages}),
         flush=True,
     )
